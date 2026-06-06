@@ -122,7 +122,7 @@ const App: React.FC = () => {
   const selectedShape = shapes.find(s => s.id === selectedShapeId);
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-slate-950 text-slate-200 overflow-hidden font-sans">
+    <div className="h-screen w-screen flex flex-col cad-app-bg text-slate-200 overflow-hidden font-sans">
       {/* Top Navbar */}
       <nav className="h-16 border-b border-white/10 flex items-center justify-between px-6 bg-slate-900/80 backdrop-blur-xl z-20">
         <div className="flex items-center gap-3">
