@@ -7,15 +7,23 @@ import { ShapeConfig } from '../types';
 
 interface ThreeViewProps {
   shapes: ShapeConfig[];
+  selectedShapeId?: string | null;
+  onSelect?: (id: string) => void;
   onSceneUpdate?: (scene: THREE.Scene) => void;
 }
 
-const ShapeRenderer: React.FC<{ config: ShapeConfig }> = ({ config }) => {
+const ShapeRenderer: React.FC<{ config: ShapeConfig; isSelected: boolean; onSelect: () => void }> = ({ config, isSelected, onSelect }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const { params } = config;
 
   return (
-    <mesh ref={meshRef} position={config.position} castShadow receiveShadow>
+    <mesh
+      ref={meshRef}
+      position={config.position}
+      castShadow
+      receiveShadow
+      onClick={(e) => { e.stopPropagation(); onSelect(); }}
+    >
       {config.type === 'box' && (
         <boxGeometry args={[params.width || 1, params.height || 1, params.depth || 1]} />
       )}
@@ -31,11 +39,13 @@ const ShapeRenderer: React.FC<{ config: ShapeConfig }> = ({ config }) => {
       {config.type === 'torus' && (
         <torusGeometry args={[params.radius || 1, params.tube || 0.4, 16, 100]} />
       )}
-      <meshStandardMaterial 
-        color={config.color} 
-        roughness={0.2} 
-        metalness={0.8} 
+      <meshStandardMaterial
+        color={config.color}
+        roughness={0.2}
+        metalness={0.8}
         envMapIntensity={1}
+        emissive={isSelected ? new THREE.Color('#3b82f6') : new THREE.Color('#000000')}
+        emissiveIntensity={isSelected ? 0.4 : 0}
       />
     </mesh>
   );
@@ -48,30 +58,35 @@ const SceneTracker: React.FC<{ onUpdate: (scene: THREE.Scene) => void }> = ({ on
   return null;
 };
 
-export const ThreeView: React.FC<ThreeViewProps> = ({ shapes, onSceneUpdate }) => {
+export const ThreeView: React.FC<ThreeViewProps> = ({ shapes, selectedShapeId, onSelect, onSceneUpdate }) => {
   const handleUpdate = (scene: THREE.Scene) => {
     if (onSceneUpdate) onSceneUpdate(scene);
   };
 
   return (
     <div className="w-full h-full bg-slate-950 rounded-2xl overflow-hidden relative border border-white/5 shadow-2xl">
-      <Canvas shadows gl={{ antialias: true }}>
+      <Canvas shadows gl={{ antialias: true }} onPointerMissed={() => {}}>
         <PerspectiveCamera makeDefault position={[20, 20, 20]} fov={40} />
-        
+
         {/* Static Lighting to prevent 'plane movement' */}
         <ambientLight intensity={0.5} />
-        <directionalLight 
-          position={[10, 20, 10]} 
-          intensity={1.5} 
-          castShadow 
-          shadow-mapSize={[2048, 2048]} 
+        <directionalLight
+          position={[10, 20, 10]}
+          intensity={1.5}
+          castShadow
+          shadow-mapSize={[2048, 2048]}
         />
         <pointLight position={[-10, 10, -10]} intensity={0.5} />
 
         <Suspense fallback={null}>
           <group>
             {shapes.map(shape => (
-              <ShapeRenderer key={shape.id} config={shape} />
+              <ShapeRenderer
+                key={shape.id}
+                config={shape}
+                isSelected={selectedShapeId === shape.id}
+                onSelect={() => onSelect?.(shape.id)}
+              />
             ))}
           </group>
           

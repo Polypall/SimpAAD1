@@ -5,10 +5,10 @@ import { ThreeView } from './components/ThreeView';
 import { DrawingCanvas } from './components/DrawingCanvas';
 import { VoiceControl } from './components/VoiceControl';
 import { User, ShapeConfig, ShapeType } from './types';
-import { 
-  Box, Maximize, Ruler, Database, 
-  Settings, Download, LogOut, Cpu, Plus, 
-  Trash2, Layers, Search, Type as TypeIcon
+import {
+  Box, Circle, Cylinder, Triangle, Maximize, Ruler, Database,
+  Settings, Download, LogOut, Cpu, Plus,
+  Trash2, Layers, Search, Send, Move3d
 } from 'lucide-react';
 import * as THREE from 'three';
 import { generateSTL, downloadSTL } from './services/stlExporter';
@@ -22,6 +22,7 @@ const App: React.FC = () => {
   const [selectedShapeId, setSelectedShapeId] = useState<string | null>('1');
   const [scene, setScene] = useState<THREE.Scene | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [searchInput, setSearchInput] = useState('');
 
   const handleAddShape = async (description: string, imageData?: string) => {
     setIsProcessing(true);
@@ -84,9 +85,30 @@ const App: React.FC = () => {
       if (field === 'params') {
         return { ...s, params: { ...s.params, ...value } };
       }
-      
+
+      if (field === 'position') {
+        const pos = [...s.position] as [number, number, number];
+        pos[value.axis] = parseFloat(value.val) || 0;
+        return { ...s, position: pos };
+      }
+
       return { ...s, [field]: value };
     }));
+  };
+
+  const shapeIcon = (type: ShapeType) => {
+    const cls = 'w-4 h-4';
+    if (type === 'sphere') return <Circle className={cls} />;
+    if (type === 'cylinder') return <Cylinder className={cls} />;
+    if (type === 'cone') return <Triangle className={cls} />;
+    if (type === 'torus') return <Circle className={`${cls} opacity-60`} />;
+    return <Box className={cls} />;
+  };
+
+  const submitSearch = () => {
+    if (!searchInput.trim()) return;
+    handleAddShape(searchInput);
+    setSearchInput('');
   };
 
   if (!user) {
@@ -113,16 +135,21 @@ const App: React.FC = () => {
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2 px-3 py-2 bg-slate-950/50 rounded-xl border border-slate-700/50 focus-within:border-blue-500/50 transition-all">
             <Search className="w-4 h-4 text-slate-500" />
-            <input 
-              placeholder="Magic Search: 'Add a 10mm sphere'" 
-              className="bg-transparent border-none outline-none text-sm w-72 placeholder:text-slate-600"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleAddShape(e.currentTarget.value);
-                  e.currentTarget.value = "";
-                }
-              }}
+            <input
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Describe a shape: '10mm sphere'"
+              className="bg-transparent border-none outline-none text-sm w-64 placeholder:text-slate-600"
+              onKeyDown={(e) => { if (e.key === 'Enter') submitSearch(); }}
             />
+            <button
+              onClick={submitSearch}
+              disabled={!searchInput.trim() || isProcessing}
+              className="p-1 rounded-lg bg-blue-600/80 hover:bg-blue-500 disabled:opacity-30 disabled:cursor-not-allowed text-white transition-all"
+              title="Generate shape (Enter)"
+            >
+              <Send className="w-3.5 h-3.5" />
+            </button>
           </div>
           <button 
             onClick={handleExportSTL}
@@ -174,7 +201,9 @@ const App: React.FC = () => {
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <Box className={`w-4 h-4 ${selectedShapeId === shape.id ? 'text-blue-500' : 'text-slate-600'}`} />
+                      <span className={selectedShapeId === shape.id ? 'text-blue-500' : 'text-slate-600'}>
+                        {shapeIcon(shape.type)}
+                      </span>
                       <span className="text-sm truncate w-40 font-semibold">{shape.label}</span>
                     </div>
                     <button 
@@ -233,7 +262,7 @@ const App: React.FC = () => {
                     {Object.entries(selectedShape.params).map(([key, val]) => (
                       <div key={key}>
                         <label className="text-[10px] text-slate-500 font-bold uppercase mb-1.5 block">{key} (mm)</label>
-                        <input 
+                        <input
                           type="number"
                           step="0.5"
                           value={val}
@@ -242,6 +271,45 @@ const App: React.FC = () => {
                         />
                       </div>
                     ))}
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold uppercase mb-1.5 flex items-center gap-1.5">
+                      <Move3d className="w-3 h-3" /> Position (mm)
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {['X', 'Y', 'Z'].map((axis, i) => (
+                        <div key={axis}>
+                          <label className="text-[9px] text-slate-600 font-bold uppercase mb-1 block">{axis}</label>
+                          <input
+                            type="number"
+                            step="1"
+                            value={selectedShape.position[i]}
+                            onChange={(e) => updateSelectedShape('position', { axis: i, val: e.target.value })}
+                            className="w-full bg-slate-950/50 border border-slate-700/50 rounded-xl px-2 py-2 text-sm outline-none focus:border-blue-500 transition-all text-center"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold uppercase mb-1.5 block">Color</label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="color"
+                        value={selectedShape.color}
+                        onChange={(e) => updateSelectedShape('color', e.target.value)}
+                        className="w-10 h-10 rounded-lg border border-slate-700/50 bg-transparent cursor-pointer p-0.5"
+                      />
+                      <input
+                        type="text"
+                        value={selectedShape.color}
+                        onChange={(e) => updateSelectedShape('color', e.target.value)}
+                        className="flex-1 bg-slate-950/50 border border-slate-700/50 rounded-xl px-3 py-2 text-sm outline-none focus:border-blue-500 transition-all font-mono uppercase"
+                        placeholder="#3b82f6"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -271,7 +339,7 @@ const App: React.FC = () => {
           )}
           
           <div className="absolute inset-0">
-            <ThreeView shapes={shapes} onSceneUpdate={setScene} />
+            <ThreeView shapes={shapes} selectedShapeId={selectedShapeId} onSelect={setSelectedShapeId} onSceneUpdate={setScene} />
           </div>
           
           {/* View Controls Overlay */}
